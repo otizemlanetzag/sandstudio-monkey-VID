@@ -26,6 +26,8 @@ No build step is required. Three.js is loaded from jsDelivr, so an internet conn
 - Project reopening supports relinking the original source media by selecting the files again.
 - Live project JSON preview, JSON download and project JSON import.
 - WebM export composites the 3D viewport and 2D video overlays in browsers supporting MediaRecorder.
+- Initial `.mse` ZIP extension loader with `manifest.json`, `main.js`, optional `ui.html` and `style.css`.
+- Extensions run in a sandboxed iframe. `read_timeline` and `write_json` require explicit manifest permissions; optional network access is restricted by a Content Security Policy to approved origins.
 
 ## Important prototype limitations
 
@@ -34,6 +36,22 @@ No build step is required. Three.js is loaded from jsDelivr, so an internet conn
 - Video clips are currently represented as viewport planes. A dedicated 2D compositing layer, independent of the 3D orbit, is planned.
 - Export captures the current viewport at real-time playback speed, including video overlays. Audio muxing and offline frame-accurate rendering are not yet implemented.
 - Use a modern browser with WebGL and MediaRecorder support.
+
+## MSE extensions
+
+An extension archive is a ZIP file with the `.mse` extension. It must contain `manifest.json` and `main.js`; `ui.html` and `style.css` are optional. Example manifest:
+
+```json
+{
+  "name": "Example extension",
+  "permissions": ["read_timeline", "write_json"],
+  "network_access": ["https://api.example.com"]
+}
+```
+
+Inside `main.js`, use `await window.mse.read_timeline()` to read the timeline array, or `await window.mse.write_json(projectDocument)` to replace the project JSON. The host asks for approval before running an extension and displays requested API permissions and network origins. The extension iframe has no same-origin access to the editor.
+
+This is an early extension sandbox, not a complete security audit. Do not install untrusted extensions. ZIP assets and richer extension UI integration are still future work.
 
 ## Data model
 
