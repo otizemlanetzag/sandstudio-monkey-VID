@@ -35,7 +35,7 @@ function autoSplitDisconnectedMeshes(root){
   let partNo=0;
   for(const facesIn of components){
    const ng=new THREE.BufferGeometry(),attrs={};
-   for(const [name,attr] of Object.entries(g.attributes)){const values=[];for(const f of facesIn)for(const vi of faces[f])for(let k=0;k<attr.itemSize;k++)values.push(attr.array[vi*attr.itemSize+k]);attrs[name]=new THREE.BufferAttribute(new attr.array.constructor(values),attr.itemSize,attr.normalized)}
+   for(const [name,attr] of Object.entries(g.attributes)){const values=[],ArrayType=(attr.data?.array||attr.array).constructor;for(const f of facesIn)for(const vi of faces[f])for(let k=0;k<attr.itemSize;k++)values.push(attr.getComponent(vi,k));attrs[name]=new THREE.BufferAttribute(new ArrayType(values),attr.itemSize,attr.normalized)}
    for(const [name,attr] of Object.entries(attrs))ng.setAttribute(name,attr);
    let runStart=0,lastMat=null;
    for(let j=0;j<facesIn.length;j++){const f=facesIn[j],matIndex=g.groups.find(gr=>f*3>=gr.start&&f*3<gr.start+gr.count)?.materialIndex??0;if(lastMat===null)lastMat=matIndex;else if(matIndex!==lastMat){ng.addGroup(runStart,j*3-runStart,lastMat);runStart=j*3;lastMat=matIndex}}
