@@ -131,13 +131,40 @@ function boundaryLoopsForFaces(source,faceList){
 function makeBoundaryCapGeometry(loops){
  const positions=[];
  for(const loop of loops){
-  const center=new THREE.Vector3();for(const p of loop)center.add(p);center.multiplyScalar(1/loop.length);
-  // Extend the cap slightly beyond the exact cut boundary so tiny gaps caused
-  // by non-planar loops or floating-point edge welding remain covered.
-  const expanded=loop.map(p=>center.clone().add(p.clone().sub(center).multiplyScalar(1.035)));
-  for(let i=0;i<expanded.length;i++){const a=expanded[i],b=expanded[(i+1)%expanded.length];positions.push(center.x,center.y,center.z,a.x,a.y,a.z,b.x,b.y,b.z)}
+  if(!loop||loop.length<3)continue;
+  // Compute a stable projection plane from the polygon boundary.
+  const normal=new THREE.Vector3();
+  for(let i=0;i<loop.length;i++){
+   const a=loop[i],b=loop[(i+1)%loop.length];
+   normal.x+=(a.y-b.y)*(a.z+b.z);
+   normal.y+=(a.z-b.z)*(a.x+b.x);
+   normal.z+=(a.x-b.x)*(a.y+b.y);
+  }
+  if(normal.lengthSq()<1e-14)continue;
+  normal.normalize();
+  const origin=loop[0].clone();
+  let u=null;
+  for(let i=1;i<loop.length;i++){
+   const edge=loop[i].clone().sub(origin);
+   edge.addScaledVector(normal,-edge.dot(normal));
+   if(edge.lengthSq()>1e-12){u=edge.normalize();break}
+  }
+  if(!u)continue;
+  const v=new THREE.Vector3().crossVectors(normal,u).normalize();
+  const contour=loop.map(p=>{const d=p.clone().sub(origin);return new THREE.Vector2(d.dot(u),d.dot(v))});
+  // Ear-clipping triangulation handles concave cut outlines; a center fan
+  // can leave holes whenever the polygon is not convex.
+  const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
+  if(!triangles||!triangles.length)continue;
+  for(const tri of triangles)for(const idx of tri){
+   const p=loop[idx];positions.push(p.x,p.y,p.z);
+  }
  }
- const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
+ if(!positions.length)return null;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+ g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+ return g;
 }
 function separatePaintedPart(){
  const entries=[...paintedFaces.entries()].filter(([mesh,faces])=>mesh.parent&&faces.size>0);if(entries.length!==1){notify(entries.length?"Separate one mesh at a time":"Paint a region on the model first");return}
