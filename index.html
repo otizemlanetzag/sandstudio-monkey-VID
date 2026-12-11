@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>SandStudio Monkey VID</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">M</span><span>SandStudio <b>Monkey VID</b><small>REAL-TIME 3D STUDIO</small></span></div>
+    <div class="project-name"><span class="live-dot"></span><span id="projectTitle">Untitled project</span><span class="saved" id="saveState">All changes saved</span></div>
+    <div class="top-actions">
+      <button class="btn subtle" id="openProject">Open project</button>
+      <button class="btn subtle" id="saveProject">Save JSON</button>
+      <button class="btn primary" id="exportVideo">↗ Export video</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar left">
+      <div class="panel-heading"><span>PROJECT</span><button class="icon-btn" id="addAsset" title="Import media">＋</button></div>
+      <div class="asset-actions">
+        <button class="asset-button" id="importModel"><span class="asset-icon purple">◇</span><span><b>3D model</b><small>GLB, GLTF, OBJ</small></span></button>
+        <button class="asset-button" id="importVideo"><span class="asset-icon blue">▣</span><span><b>Video</b><small>MP4, WebM</small></span></button>
+        <button class="asset-button" id="importAudio"><span class="asset-icon orange">♫</span><span><b>Audio</b><small>MP3, WAV, OGG</small></span></button>
+      </div>
+      <div class="section-heading"><span>LAYERS</span><span class="muted" id="layerCount">0 ITEMS</span></div>
+      <div class="layer-list" id="layerList"><div class="empty-small">Imported items will appear here.</div></div>
+      <div class="sidebar-footer"><div class="hint-key">TIP</div><p>Drag an item to the timeline. Higher layers appear in front.</p></div>
+    </aside>
+    <section class="center">
+      <div class="viewport-toolbar">
+        <div class="toolbar-group"><span class="section-label">VIEWPORT</span><span class="view-chip">PERSPECTIVE</span></div>
+        <div class="toolbar-group"><button class="tool-btn active" id="selectTool">↖ Select</button><button class="tool-btn" id="jointTool">● Red point</button><button class="tool-btn" id="frameAll">⌗ Frame all</button></div>
+        <div class="toolbar-group"><span class="muted" id="viewAngle">X 0° · Y 0°</span></div>
+      </div>
+      <div class="viewport-wrap" id="viewportWrap">
+        <div id="viewport"></div>
+        <div class="viewport-empty" id="viewportEmpty"><div class="empty-cube">◇</div><h2>Your stage is empty</h2><p>Import a 3D model, then drag it onto the timeline.</p><button class="btn primary" id="emptyImport">＋ Import 3D model</button></div>
+        <div class="viewport-bottom"><span><i class="key-dot"></i> Drag to move</span><span><kbd>CTRL</kbd> + drag to rotate</span><span><kbd>ALT</kbd> + drag red point to pivot</span></div>
+        <div class="model-popover" id="modelPopover"><div class="popover-head"><b>MODEL EDITOR</b><button class="icon-btn" id="closeEditor">×</button></div><div class="popover-content"><span class="muted" id="selectedModelName">No model selected</span><div class="editor-buttons"><button class="btn primary" id="recordMotion">● Record motion</button><button class="btn subtle" id="stopRecord" disabled>Stop</button></div><div class="editor-buttons"><button class="btn subtle" id="addRedPoint">＋ Add red point</button><button class="btn subtle" id="resetModel">Reset pose</button></div><p class="microcopy">Move or rotate the model in the viewport. Motion is captured against the master timeline.</p></div></div>
+      </div>
+      <div class="timeline-panel">
+        <div class="timeline-header"><div class="timeline-title">MASTER TIMELINE <span class="muted" id="durationLabel">00:10</span></div><div class="transport"><button class="transport-btn" id="toStart">|◀</button><button class="transport-btn play" id="playPause">▶</button><button class="transport-btn" id="toEnd">▶|</button><span class="time-readout" id="timeReadout">00:00.00</span></div><div class="timeline-zoom"><button class="tool-btn" id="zoomOut">−</button><span id="zoomLabel">100%</span><button class="tool-btn" id="zoomIn">＋</button></div></div>
+        <div class="timeline-body">
+          <div class="track-labels" id="trackLabels"><div class="ruler-spacer">TRACKS</div></div>
+          <div class="timeline-scroll" id="timelineScroll"><div class="timeline-inner" id="timelineInner"><div class="ruler" id="ruler"></div><div class="playhead" id="playhead"></div><div class="tracks" id="tracks"><div class="timeline-empty">Drop media here to add it to the timeline</div></div></div></div>
+        </div>
+      </div>
+    </section>
+    <aside class="sidebar right">
+      <div class="panel-heading"><span>PROPERTIES</span><span class="muted">LIVE JSON</span></div>
+      <div id="properties" class="properties"><div class="empty-small">Select an item to inspect its properties.</div></div>
+      <div class="json-heading"><span>PROJECT JSON</span><button class="icon-btn" id="copyJson" title="Copy JSON">▢</button></div>
+      <pre class="json-preview" id="jsonPreview">{
+  "projectVersion": "1.0",
+  "timeline": []
+}</pre>
+      <div class="sidebar-footer right-footer"><span class="live-dot"></span> JSON is the source of truth</div>
+    </aside>
+  </main>
+  <input type="file" id="modelFiles" accept=".glb,.gltf,.obj,.mtl,.png,.jpg,.jpeg,.webp" multiple hidden>
+  <input type="file" id="videoFiles" accept="video/*" hidden>
+  <input type="file" id="audioFiles" accept="audio/*" hidden>
+  <input type="file" id="projectFile" accept=".json,application/json" hidden>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
