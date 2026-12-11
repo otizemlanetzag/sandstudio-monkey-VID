@@ -16,62 +16,23 @@ function notify(msg){const el=$("toast");el.textContent=msg;el.classList.add("sh
 function markDirty(){ $("saveState").textContent="Unsaved changes"; renderJSON(); }
 function renderJSON(){ $("jsonPreview").textContent=JSON.stringify(project,null,2); }
 function autoSplitDisconnectedMeshes(root){
+ // Safe mode: only separate genuinely disconnected islands that already
+ // exist in the source topology. Never guess anatomical cuts across a body.
  let splitCount=0;
  const meshes=[];root.traverse(n=>{if(n.isMesh&&!n.isSkinnedMesh&&!n.isInstancedMesh&&n.geometry?.attributes?.position)meshes.push(n)});
  for(const mesh of meshes){
   const g=mesh.geometry,pos=g.attributes.position,index=g.index,faceCount=Math.floor((index?index.count:pos.count)/3);
-  if(faceCount<24)continue;
-  const faces=new Array(faceCount),centers=new Array(faceCount),bounds=new THREE.Box3();
-  const vertexKey=v=>{const x=pos.getX(v),y=pos.getY(v),z=pos.getZ(v);return Math.round(x*1e5)+","+Math.round(y*1e5)+","+Math.round(z*1e5)};
-  const vertexFaces=new Map();
-  for(let f=0;f<faceCount;f++){
-   const ids=[0,1,2].map(k=>index?index.getX(f*3+k):f*3+k);faces[f]=ids;
-   const c=new THREE.Vector3();for(const v of ids)c.add(new THREE.Vector3(pos.getX(v),pos.getY(v),pos.getZ(v)));c.multiplyScalar(1/3);centers[f]=c;bounds.expandByPoint(c);
-   for(const v of ids){const key=vertexKey(v);if(!vertexFaces.has(key))vertexFaces.set(key,[]);vertexFaces.get(key).push(f)}
-  }
+  if(faceCount<2)continue;
+  const keyFor=v=>Math.round(pos.getX(v)*1e5)+","+Math.round(pos.getY(v)*1e5)+","+Math.round(pos.getZ(v)*1e5);
+  const vertexFaces=new Map(),faces=new Array(faceCount);
+  for(let f=0;f<faceCount;f++){const ids=[0,1,2].map(k=>index?index.getX(f*3+k):f*3+k);faces[f]=ids;for(const v of ids){const key=keyFor(v);if(!vertexFaces.has(key))vertexFaces.set(key,[]);vertexFaces.get(key).push(f)}}
   const seen=new Uint8Array(faceCount),components=[];
-  for(let seed=0;seed<faceCount;seed++){if(seen[seed])continue;const stack=[seed],component=[];seen[seed]=1;while(stack.length){const f=stack.pop();component.push(f);for(const v of faces[f])for(const next of vertexFaces.get(vertexKey(v))||[]){if(!seen[next]){seen[next]=1;stack.push(next)}}}components.push(component)}
-  let groups=components;
-  // If the surface is one continuous island, look for narrow cross-sections
-  // along each model axis. These are likely joints/necks between limbs and torso.
-  if(components.length===1){
-   const size=bounds.getSize(new THREE.Vector3()),axes=["x","y","z"],cutsByAxis=[];
-   for(const axis of axes){
-    const extent=size[axis];if(extent<1e-5)continue;
-    const bins=64,hist=new Float64Array(bins);
-    for(const c of centers){const b=clamp(Math.floor((c[axis]-bounds.min[axis])/extent*bins),0,bins-1);hist[b]++}
-    const smooth=new Float64Array(bins);for(let i=0;i<bins;i++)smooth[i]=(hist[Math.max(0,i-2)]+2*hist[Math.max(0,i-1)]+3*hist[i]+2*hist[Math.min(bins-1,i+1)]+hist[Math.min(bins-1,i+2)])/9;
-    const candidates=[];
-    for(let i=5;i<bins-5;i++){
-     let left=0,right=0,lp=0,rp=0;
-     for(let j=Math.max(0,i-10);j<i;j++){left+=smooth[j];lp=Math.max(lp,smooth[j])}
-     for(let j=i+1;j<=Math.min(bins-1,i+10);j++){right+=smooth[j];rp=Math.max(rp,smooth[j])}
-     if(left<faceCount*.08||right<faceCount*.08||lp<2||rp<2)continue;
-     if(smooth[i]<=Math.min(lp,rp)*.20)candidates.push({i,score:1-smooth[i]/Math.max(1,Math.min(lp,rp))});
-    }
-    candidates.sort((a,b)=>b.score-a.score);
-    const chosen=[];for(const c of candidates){if(chosen.every(x=>Math.abs(x.i-c.i)>=7)){chosen.push(c);if(chosen.length===2)break}}
-    if(chosen.length)cutsByAxis.push({axis,extent,min:bounds.min[axis],cuts:chosen.map(x=>x.i).sort((a,b)=>a-b),score:chosen.reduce((s,x)=>s+x.score,0)});
-   }
-   // Use the strongest axis first; add a second axis only when it also has
-   // a clear neck, allowing left/right and front/back limbs to be separated.
-   cutsByAxis.sort((a,b)=>b.score-a.score);
-   const selectedCuts=cutsByAxis.slice(0,2);
-   if(selectedCuts.length){
-    const partitions=new Map();
-    for(let f=0;f<faceCount;f++){
-     const key=selectedCuts.map(({axis,extent,min,cuts})=>{const b=clamp(Math.floor((centers[f][axis]-min)/extent*64),0,63);return cuts.filter(c=>b>=c).length}).join(":");
-     if(!partitions.has(key))partitions.set(key,[]);partitions.get(key).push(f);
-    }
-    const proposed=[...partitions.values()].filter(x=>x.length>=Math.max(8,faceCount*.015));
-    if(proposed.length>1)groups=proposed;
-   }
-  }
-  if(groups.length<2)continue;
+  for(let seed=0;seed<faceCount;seed++){if(seen[seed])continue;const stack=[seed],component=[];seen[seed]=1;while(stack.length){const f=stack.pop();component.push(f);for(const v of faces[f])for(const next of vertexFaces.get(keyFor(v))||[]){if(!seen[next]){seen[next]=1;stack.push(next)}}}components.push(component)}
+  if(components.length<2)continue;
   const parent=mesh.parent;if(!parent)continue;
-  const container=new THREE.Group();container.name=mesh.name||"Auto-cut mesh";container.position.copy(mesh.position);container.quaternion.copy(mesh.quaternion);container.scale.copy(mesh.scale);container.visible=mesh.visible;container.userData={...mesh.userData,autoSeparated:true};
+  const container=new THREE.Group();container.name=mesh.name||"Disconnected parts";container.position.copy(mesh.position);container.quaternion.copy(mesh.quaternion);container.scale.copy(mesh.scale);container.visible=mesh.visible;container.userData={...mesh.userData,autoSeparated:true};
   let partNo=0;
-  for(const facesIn of groups){
+  for(const facesIn of components){
    const ng=new THREE.BufferGeometry(),attrs={};
    for(const [name,attr] of Object.entries(g.attributes)){const values=[];for(const f of facesIn)for(const vi of faces[f])for(let k=0;k<attr.itemSize;k++)values.push(attr.array[vi*attr.itemSize+k]);attrs[name]=new THREE.BufferAttribute(new attr.array.constructor(values),attr.itemSize,attr.normalized)}
    for(const [name,attr] of Object.entries(attrs))ng.setAttribute(name,attr);
@@ -81,7 +42,7 @@ function autoSplitDisconnectedMeshes(root){
    ng.computeVertexNormals();ng.computeBoundingSphere();
    const part=new THREE.Mesh(ng,mesh.material);part.name=(mesh.name||"Part")+"_"+(++partNo);part.castShadow=mesh.castShadow;part.receiveShadow=mesh.receiveShadow;part.frustumCulled=false;container.add(part);
   }
-  parent.add(container);parent.remove(mesh);mesh.geometry.dispose();splitCount+=groups.length-1;
+  parent.add(container);parent.remove(mesh);mesh.geometry.dispose();splitCount+=components.length-1;
  }
  return splitCount;
 }
