@@ -1,0 +1,8 @@
+{
+  "name": "Timeline Inspector",
+  "version": "1.0.0",
+  "permissions": [
+    "read_timeline"
+  ],
+  "network_access": []
+}
