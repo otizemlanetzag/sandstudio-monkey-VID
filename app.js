@@ -16,11 +16,13 @@ const uid=()=> "item_"+Math.random().toString(36).slice(2,9);
 function notify(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
 let undoStack=[],redoStack=[],historyTimer=null,historyApplying=false,lastHistorySignature="";
 function cloneHistoryRoot(root){
- const copy=root.clone(true);
+ const pivotRefs=[];
+ root.traverse(n=>{if(n.userData?.pivotGroup){pivotRefs.push([n,n.userData.pivotGroup]);delete n.userData.pivotGroup}});
+ let copy;
+ try{copy=root.clone(true)}finally{for(const [node,group] of pivotRefs)node.userData.pivotGroup=group}
  copy.traverse(n=>{
   if(n.isMesh&&n.geometry)n.geometry=n.geometry.clone();
   if(n.isMesh&&n.material)n.material=Array.isArray(n.material)?n.material.map(m=>m.clone()):n.material.clone();
-  if(n.userData?.jointId&&n.userData.pivotGroup)delete n.userData.pivotGroup;
  });
  return copy;
 }
@@ -207,6 +209,9 @@ function makeBoundaryCapGeometry(loops){
  return g;
 }
 function separatePaintedPart(){
+ // Preserve the complete pre-cut topology so Undo can restore it even if the
+ // original geometry is disposed after a successful split.
+ clearTimeout(historyTimer);captureHistorySnapshot();
  const entries=[...paintedFaces.entries()].filter(([mesh,faces])=>mesh.parent&&faces.size>0);if(entries.length!==1){notify(entries.length?"Separate one mesh at a time":"Paint a region on the model first");return}
  const [mesh,selected]=entries[0],g=mesh.geometry,index=g.index,faceCount=Math.floor((index?index.count:g.attributes.position.count)/3);if(selected.size>=faceCount){notify("The whole mesh is marked. Paint a smaller region first");return}
  const picked=[...selected].filter(f=>f>=0&&f<faceCount).sort((a,b)=>a-b),remaining=Array.from({length:faceCount},(_,i)=>i).filter(f=>!selected.has(f));if(!picked.length||!remaining.length)return;
