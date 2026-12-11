@@ -2,3 +2,5 @@
 .video-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080b10;display:none;pointer-events:none;z-index:10}.viewport-wrap #viewport{z-index:0}.viewport-wrap #videoOverlayLayer{position:absolute;inset:0;pointer-events:none}
 
 .extension-host{position:fixed;inset:0;background:#05070bb8;z-index:50;display:none;align-items:center;justify-content:center;padding:24px}.extension-host.open{display:flex}.extension-window{width:min(760px,95vw);height:min(620px,90vh);background:#171e2a;border:1px solid #47536a;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 80px #0009}.extension-title{height:42px;flex:none;padding:0 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.5px}.extension-window iframe{border:0;background:white;flex:1;width:100%}
+
+.top-actions button:disabled{opacity:.38;cursor:not-allowed;filter:saturate(.35)}
