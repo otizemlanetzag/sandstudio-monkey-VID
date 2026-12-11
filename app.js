@@ -31,7 +31,7 @@ function autoSplitDisconnectedMeshes(root){
   for(let seed=0;seed<faceCount;seed++){if(seen[seed])continue;const stack=[seed],component=[];seen[seed]=1;while(stack.length){const f=stack.pop();component.push(f);for(const v of faces[f])for(const next of vertexFaces.get(keyFor(v))||[]){if(!seen[next]){seen[next]=1;stack.push(next)}}}components.push(component)}
   if(components.length<2)continue;
   const parent=mesh.parent;if(!parent)continue;
-  const container=new THREE.Group();container.name=mesh.name||"Disconnected parts";container.position.copy(mesh.position);container.quaternion.copy(mesh.quaternion);container.scale.copy(mesh.scale);container.visible=mesh.visible;container.userData={...mesh.userData,autoSeparated:true};
+  const container=new THREE.Group();container.name=mesh.name||"Disconnected parts";mesh.updateMatrix();container.matrix.copy(mesh.matrix);container.matrixAutoUpdate=false;container.matrixWorldNeedsUpdate=true;container.visible=mesh.visible;container.userData={...mesh.userData,autoSeparated:true};
   let partNo=0;
   for(const facesIn of components){
    const ng=new THREE.BufferGeometry(),attrs={};
