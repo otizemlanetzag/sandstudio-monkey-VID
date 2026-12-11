@@ -132,7 +132,10 @@ function makeBoundaryCapGeometry(loops){
  const positions=[];
  for(const loop of loops){
   const center=new THREE.Vector3();for(const p of loop)center.add(p);center.multiplyScalar(1/loop.length);
-  for(let i=0;i<loop.length;i++){const a=loop[i],b=loop[(i+1)%loop.length];positions.push(center.x,center.y,center.z,a.x,a.y,a.z,b.x,b.y,b.z)}
+  // Extend the cap slightly beyond the exact cut boundary so tiny gaps caused
+  // by non-planar loops or floating-point edge welding remain covered.
+  const expanded=loop.map(p=>center.clone().add(p.clone().sub(center).multiplyScalar(1.035)));
+  for(let i=0;i<expanded.length;i++){const a=expanded[i],b=expanded[(i+1)%expanded.length];positions.push(center.x,center.y,center.z,a.x,a.y,a.z,b.x,b.y,b.z)}
  }
  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
