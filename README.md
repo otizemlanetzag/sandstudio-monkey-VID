@@ -26,6 +26,7 @@ No build step is required. Three.js is loaded from jsDelivr, so an internet conn
 - Project reopening supports relinking the original source media by selecting the files again.
 - Live project JSON preview, JSON download and project JSON import.
 - WebM export composites the 3D viewport and 2D video overlays in browsers supporting MediaRecorder.
+- Motion recording starts the timeline clock automatically, avoids duplicate-time keyframes, and extends the model clip while recording.
 - Initial `.mse` ZIP extension loader with `manifest.json`, `main.js`, optional `ui.html` and `style.css`.
 - Extensions run in a sandboxed iframe. `read_timeline` and `write_json` require explicit manifest permissions; optional network access is restricted by a Content Security Policy to approved origins.
 
