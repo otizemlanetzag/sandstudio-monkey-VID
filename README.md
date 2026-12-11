@@ -22,16 +22,17 @@ No build step is required. Three.js is loaded from jsDelivr, so an internet conn
 - Drag-to-move and Ctrl+drag-to-rotate selected models.
 - Motion recording with a simple smoothing pass.
 - Editor panel and editable red pivot markers.
-- Video and audio timeline imports.
+- Video and audio timeline imports; video is composited as a 2D viewport overlay independent of 3D orbit.
+- Project reopening supports relinking the original source media by selecting the files again.
 - Live project JSON preview, JSON download and project JSON import.
-- WebM viewport capture export in browsers supporting MediaRecorder.
+- WebM export composites the 3D viewport and 2D video overlays in browsers supporting MediaRecorder.
 
 ## Important prototype limitations
 
 - Project JSON stores media filenames, not embedded media. Re-import source media after opening a project.
-- Arbitrary OBJ/GLB geometry is not automatically segmented into independently articulated body parts. Red points are currently pivot markers; full skeletal/mesh-part articulation is a later milestone.
+- Automatic character segmentation and skeletal skinning are not implemented. A pivot can be attached to a selected mesh, but complex rig hierarchies still need more work.
 - Video clips are currently represented as viewport planes. A dedicated 2D compositing layer, independent of the 3D orbit, is planned.
-- Export captures the current viewport at real-time playback speed. Audio muxing and offline frame-accurate rendering are not yet implemented.
+- Export captures the current viewport at real-time playback speed, including video overlays. Audio muxing and offline frame-accurate rendering are not yet implemented.
 - Use a modern browser with WebGL and MediaRecorder support.
 
 ## Data model
