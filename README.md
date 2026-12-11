@@ -49,7 +49,7 @@ An extension archive is a ZIP file with the `.mse` extension. It must contain `m
 }
 ```
 
-Inside `main.js`, use `await window.mse.read_timeline()` to read the timeline array, or `await window.mse.write_json(projectDocument)` to replace the project JSON. The host asks for approval before running an extension and displays requested API permissions and network origins. The extension iframe has no same-origin access to the editor.
+See `examples/timeline-inspector/` for a minimal working example. Zip the contents of that folder (so `manifest.json` is at the ZIP root), rename the ZIP file to `.mse`, and load it with **Extensions**. Inside `main.js`, use `await window.mse.read_timeline()` to read the timeline array, or `await window.mse.write_json(projectDocument)` to replace the project JSON. The host asks for approval before running an extension and displays requested API permissions and network origins. The extension iframe has no same-origin access to the editor.
 
 This is an early extension sandbox, not a complete security audit. Do not install untrusted extensions. ZIP assets and richer extension UI integration are still future work.
 
