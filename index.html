@@ -40,6 +40,7 @@
       </div>
       <div class="viewport-wrap" id="viewportWrap">
         <div id="viewport"></div>
+        <div id="videoOverlayLayer" aria-label="2D video overlay layer"></div>
         <div class="viewport-empty" id="viewportEmpty"><div class="empty-cube">◇</div><h2>Your stage is empty</h2><p>Import a 3D model, then drag it onto the timeline.</p><button class="btn primary" id="emptyImport">＋ Import 3D model</button></div>
         <div class="viewport-bottom"><span><i class="key-dot"></i> Drag to move</span><span><kbd>CTRL</kbd> + drag to rotate</span><span><kbd>ALT</kbd> + drag red point to pivot</span></div>
         <div class="model-popover" id="modelPopover"><div class="popover-head"><b>MODEL EDITOR</b><button class="icon-btn" id="closeEditor">×</button></div><div class="popover-content"><span class="muted" id="selectedModelName">No model selected</span><div class="editor-buttons"><button class="btn primary" id="recordMotion">● Record motion</button><button class="btn subtle" id="stopRecord" disabled>Stop</button></div><div class="editor-buttons"><button class="btn subtle" id="addRedPoint">＋ Add red point</button><button class="btn subtle" id="resetModel">Reset pose</button></div><p class="microcopy">Move or rotate the model in the viewport. Motion is captured against the master timeline.</p></div></div>
