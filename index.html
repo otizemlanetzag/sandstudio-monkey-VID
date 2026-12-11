@@ -16,6 +16,7 @@
     <div class="project-name"><span class="live-dot"></span><span id="projectTitle">Untitled project</span><span class="saved" id="saveState">All changes saved</span></div>
     <div class="top-actions">
       <button class="btn subtle" id="openProject">Open project</button>
+      <button class="btn subtle" id="openExtension">Extensions</button>
       <button class="btn subtle" id="saveProject">Save JSON</button>
       <button class="btn primary" id="exportVideo">↗ Export video</button>
     </div>
@@ -69,6 +70,8 @@
   <input type="file" id="audioFiles" accept="audio/*" hidden>
   <input type="file" id="projectFile" accept=".json,application/json" hidden>
   <input type="file" id="projectMediaFiles" accept=".glb,.gltf,.obj,.mtl,.png,.jpg,.jpeg,.webp,video/*,audio/*" multiple hidden>
+  <input type="file" id="extensionFile" accept=".mse,.zip,application/zip" hidden>
+  <div class="extension-host" id="extensionHost"><div class="extension-window"><div class="extension-title"><b id="extensionTitle">Extension</b><button class="icon-btn" id="closeExtension">×</button></div><iframe id="extensionFrame" sandbox="allow-scripts"></iframe></div></div>
   <div class="toast" id="toast"></div>
   <script type="module" src="./app.js"></script>
 </body>
