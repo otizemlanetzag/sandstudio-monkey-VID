@@ -21,7 +21,7 @@
       <button class="btn primary" id="exportVideo">↗ Export video</button>
     </div>
   </header>
-  <main class="workspace">
+  <main class="workspace" id="workspace">
     <aside class="sidebar left">
       <div class="panel-heading"><span>PROJECT</span><button class="icon-btn" id="addAsset" title="Import media">＋</button></div>
       <div class="asset-actions">
@@ -37,7 +37,7 @@
       <div class="viewport-toolbar">
         <div class="toolbar-group"><span class="section-label">VIEWPORT</span><span class="view-chip">PERSPECTIVE</span></div>
         <div class="toolbar-group"><button class="tool-btn active" id="selectTool">↖ Select</button><button class="tool-btn" id="jointTool">● Red point</button><button class="tool-btn" id="paintPartTool" disabled title="Replaced by Cut plane">✎ Mark part</button><button class="tool-btn" id="cutPlaneTool">✂ Cut plane</button><button class="tool-btn" id="separatePart" disabled>Separate marked</button><button class="tool-btn" id="frameAll">⌗ Frame all</button></div>
-        <div class="toolbar-group"><span class="muted" id="viewAngle">X 0° · Y 0°</span></div>
+        <div class="toolbar-group"><button class="tool-btn" id="toggleRightPanel" aria-expanded="true" title="Show or hide properties and project JSON">Hide code panel ◀</button><span class="muted" id="viewAngle">X 0° · Y 0°</span></div>
       </div>
       <div class="viewport-wrap" id="viewportWrap">
         <div id="viewport"></div>
@@ -56,7 +56,7 @@
         </div>
       </div>
     </section>
-    <aside class="sidebar right">
+    <aside class="sidebar right" id="rightPanel">
       <div class="panel-heading"><span>PROPERTIES</span><span class="muted">LIVE JSON</span></div>
       <div id="properties" class="properties"><div class="empty-small">Select an item to inspect its properties.</div></div>
       <div class="json-heading" id="jsonHeading"><span>PROJECT JSON</span><button class="icon-btn" id="copyJson" title="Copy JSON">▢</button></div>
