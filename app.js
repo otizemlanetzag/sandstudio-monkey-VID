@@ -133,11 +133,11 @@ function performPlaneCut(hit){
 function builderMaterial(color){return new THREE.MeshStandardMaterial({color,roughness:.72,metalness:0})}
 function builderJoint(name,parent,position){
  const joint=new THREE.Bone();joint.name=name;joint.position.set(...position);joint.userData.isRigJoint=true;parent.add(joint);builderJoints.set(name,joint);
- const marker=new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),new THREE.MeshBasicMaterial({color:0xff334d,depthTest:false}));marker.position.set(0,0,0);marker.renderOrder=1000;marker.userData.builderJoint=name;joint.add(marker);builderJointMarkers.push(marker);
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),new THREE.MeshBasicMaterial({color:0xff334d,depthTest:false}));marker.position.set(0,0,0);marker.renderOrder=1000;marker.userData.builderJoint=name;marker.userData.builderJointMarker=true;joint.add(marker);builderJointMarkers.push(marker);
  builderSelected=name;return joint;
 }
 function builderPart(parent,name,geometry,position,material){
- const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.position.set(...position);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+ const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.position.set(...position);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.builderPart=true;parent.add(mesh);return mesh;
 }
 function builderCapsuleBetween(parent,name,a,b,radius,material){
  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=B.clone().sub(A),mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,Math.max(.01,delta.length()-radius*2),5,10),material);
@@ -161,8 +161,8 @@ function normalizeBuilderOBJ(root){
 }
 function addOBJToSelectedJoint(){
  try{
-  if(!builderRoot)makeStarterRig();
-  const imported=parseBuilderOBJ();normalizeBuilderOBJ(imported);imported.name="Imported OBJ part";
+  ensureEmptyBuilderRig();
+  const imported=parseBuilderOBJ();normalizeBuilderOBJ(imported);imported.name="Imported OBJ part";imported.traverse(n=>{if(n.isMesh)n.userData.builderPart=true});
   const parent=builderJoints.get(builderSelected)||builderRoot;parent.add(imported);
   markBuilderDirty();notify("OBJ geometry and MTL colors added under "+(builderSelected||"Root"));
  }catch(e){notify("OBJ import failed: "+e.message)}
@@ -202,11 +202,16 @@ function selectBuilderJoint(name){
  for(const axis of ["x","y","z"]){const value=Math.round(THREE.MathUtils.radToDeg(joint.rotation[axis]));$("builder"+axis.toUpperCase()).value=value;$("builder"+axis.toUpperCase()+"Value").textContent=value+"°"}
 }
 function addBuilderJoint(){
- if(!builderRoot)return;const parent=builderJoints.get(builderSelected)||builderRoot,name="Joint "+(builderJoints.size+1);
+ ensureEmptyBuilderRig();const parent=builderJoints.get(builderSelected)||builderRoot,name="Joint "+(builderJoints.size+1);
  const joint=builderJoint(name,parent,[0,-.35,0]);builderPart(joint,name+" bone",new THREE.CapsuleGeometry(.08,.55,5,10),[0,-.28,0],builderMaterial(0x9b82ff));selectBuilderJoint(name);markBuilderDirty();
 }
+function ensureEmptyBuilderRig(){
+ if(builderRoot)return;
+ builderRoot=new THREE.Group();builderRoot.name="Model";scene.add(builderRoot);builderJoints.clear();builderJointMarkers=[];
+ builderJoint("Root",builderRoot,[0,0,0]);builderSelected="Root";
+}
 function addBuilderShape(kind){
- if(!builderRoot)makeStarterRig();
+ ensureEmptyBuilderRig();
  const parent=builderJoints.get(builderSelected)||builderRoot,color=new THREE.Color($("builderColor")?.value||"#9b82ff"),mat=builderMaterial(color),size=.32;let geo;
  if(kind==="sphere")geo=new THREE.SphereGeometry(size,24,16);
  else if(kind==="box")geo=new THREE.BoxGeometry(size*1.8,size*1.8,size*1.8);
@@ -239,7 +244,29 @@ function duplicateBuilderSelection(){
 function deleteBuilderSelection(){
  if(!builderSelectedPart)return;const m=builderSelectedPart;m.parent?.remove(m);m.geometry?.dispose();if(Array.isArray(m.material))m.material.forEach(x=>x.dispose());else m.material?.dispose();selectBuilderPart(null);markBuilderDirty();
 }
-function markBuilderDirty(){if($("builderStatus"))$("builderStatus").textContent="Unsaved model changes";}
+function syncBuilderTextareas(){
+ if(!builderRoot||!$("builderOBJText")||!$("builderMTLText"))return;
+ builderRoot.updateMatrixWorld(true);
+ const inverse=builderRoot.matrixWorld.clone().invert(),vertices=[],faces=[],materials=new Map();let vertexOffset=1,meshNo=0;
+ builderRoot.traverse(mesh=>{
+  if(!mesh.isMesh||mesh.userData?.builderJoint||mesh.userData?.cutCap||mesh.userData?.builderJointMarker)return;
+  const pos=mesh.geometry?.attributes?.position;if(!pos)return;
+  const material=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;
+  const color=material?.color||new THREE.Color(0x9b82ff);
+  const key=color.getHexString();if(!materials.has(key))materials.set(key,{name:"mat_"+key,color:"#"+key});
+  const transform=new THREE.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld),points=[];
+  for(let i=0;i<pos.count;i++){const p=new THREE.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)).applyMatrix4(transform);points.push(p);vertices.push(`v ${p.x.toFixed(6)} ${p.y.toFixed(6)} ${p.z.toFixed(6)}`)}
+  const idx=mesh.geometry.index,faceIndices=idx?Array.from(idx.array):Array.from({length:pos.count},(_,i)=>i);
+  const materialKey=key;
+  faces.push(`o ${(mesh.name||"Object_"+(++meshNo)).replace(/[^\\w.-]/g,"_")}\nusemtl mat_${materialKey}`);
+  for(let i=0;i+2<faceIndices.length;i+=3)faces.push(`f ${faceIndices[i]+vertexOffset} ${faceIndices[i+1]+vertexOffset} ${faceIndices[i+2]+vertexOffset}`);
+  vertexOffset+=pos.count;
+ });
+ const mtl=[...materials.values()].map(m=>{const hex=m.color.slice(1),r=parseInt(hex.slice(0,2),16)/255,g=parseInt(hex.slice(2,4),16)/255,b=parseInt(hex.slice(4,6),16)/255;return `newmtl ${m.name}\nKd ${r.toFixed(6)} ${g.toFixed(6)} ${b.toFixed(6)}\nKa 0.000000 0.000000 0.000000\nKs 0.000000 0.000000 0.000000\nd 1.0\n`}).join("\n");
+ $("builderOBJText").value=vertices.length?`mtllib model.mtl\n${vertices.join("\n")}\n\n${faces.join("\n")}\n`:"";
+ $("builderMTLText").value=mtl;
+}
+function markBuilderDirty(){if($("builderStatus"))$("builderStatus").textContent="Unsaved model changes";syncBuilderTextareas();}
 function updateBuilderRotation(axis,value){const joint=builderJoints.get(builderSelected);if(!joint)return;joint.rotation[axis]=Number(value)*Math.PI/180;const out=$("builder"+axis.toUpperCase()+"Value");if(out)out.textContent=value+"°";markBuilderDirty()}
 
 function buildSkinnedExportRoot(){
@@ -311,7 +338,7 @@ function openDrawingMode(){
  right.classList.add("drawing-obj-sidebar");
  left.querySelector(".panel-heading span").textContent="PAINT 3D TOOLS";
  right.querySelector(".panel-heading span").textContent="OBJ / COLOR FILES";
- if(!builderRoot)makeStarterRig();else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}
+ if(!builderRoot){ensureEmptyBuilderRig();selectBuilderJoint("Root")}else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}syncBuilderTextareas();
  requestAnimationFrame(()=>resize());
 }
 function closeDrawingMode(){
