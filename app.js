@@ -180,12 +180,15 @@ function addBuilderShape(kind){
 }
 function markBuilderDirty(){if($("builderStatus"))$("builderStatus").textContent="Unsaved model changes";}
 function updateBuilderRotation(axis,value){const joint=builderJoints.get(builderSelected);if(!joint)return;joint.rotation[axis]=Number(value)*Math.PI/180;const out=$("builder"+axis.toUpperCase()+"Value");if(out)out.textContent=value+"°";markBuilderDirty()}
-function addRigToProject(){
+async function addRigToProject(){
  if(!builderRoot)return notify("Create a model first");
- const root=builderRoot;root.updateMatrixWorld(true);
- const item={id:uid(),name:"Rigged model",type:"model3D",src:"built-in-rig.glb",layer:project.timeline.length,startTime:currentTime,duration:5,position:[0,0,0],rotation:[0,0,0],redPoints:[],motionTrack:[]};
- const markers=[];let n=0;for(const [name,joint] of builderJoints){const marker=joint.children.find(x=>x.userData.builderJoint===name);if(!marker)continue;const id="joint_"+(++n);marker.userData.jointId=id;marker.userData.pivotGroup=joint;item.redPoints.push({jointId:id,position:joint.position.toArray(),partId:name});markers.push(marker)}
- addItem(item,root);redMarkers.set(item.id,markers);builderRoot=null;builderJoints.clear();builderJointMarkers=[];closeDrawingMode();notify("Rigged model added to the project timeline");
+ try{
+  const root=builderRoot;root.updateMatrixWorld(true);
+  const exporter=new GLTFExporter(),data=await exporter.parseAsync(root,{binary:true,trs:true}),blob=new Blob([data],{type:"model/gltf-binary"}),url=URL.createObjectURL(blob),fileName="rigged-model.glb";
+  const item={id:uid(),name:fileName,type:"model3D",src:fileName,layer:project.timeline.length,startTime:currentTime,duration:5,position:[0,0,0],rotation:[0,0,0],redPoints:[],motionTrack:[]};
+  const markers=[];let n=0;for(const [name,joint] of builderJoints){const marker=joint.children.find(x=>x.userData.builderJoint===name);if(!marker)continue;const id="joint_"+(++n);marker.userData.jointId=id;marker.userData.pivotGroup=joint;item.redPoints.push({jointId:id,position:joint.position.toArray(),partId:name});markers.push(marker)}
+  mediaURLs.set(item.id,url);addItem(item,root);redMarkers.set(item.id,markers);builderRoot=null;builderJoints.clear();builderJointMarkers=[];closeDrawingMode();download(blob,fileName);notify("Rigged model added. GLB downloaded for future project reopening.");
+ }catch(e){notify("Could not add rig: "+e.message)}
 }
 async function exportRigGLB(){
  if(!builderRoot)return notify("Create a model first");
