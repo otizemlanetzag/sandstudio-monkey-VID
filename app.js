@@ -285,12 +285,14 @@ async function exportRigGLB(){
  try{const exporter=new GLTFExporter();const rig=buildSkinnedExportRoot();const data=await exporter.parseAsync(rig,{binary:true,trs:true});const blob=new Blob([data],{type:"model/gltf-binary"});download(blob,"rigged-model.glb");notify("Rigged GLB exported")}catch(e){notify("GLB export failed: "+e.message)}
 }
 function openDrawingMode(){
- drawingMode=true;$("drawingWorkspace").classList.add("open");$("timelinePanel").style.display="none";$("properties").style.display="none";$("jsonPreview").style.display="none";$("jsonHeading").style.display="none";$("drawingTab").classList.add("active");$("viewportEmpty").classList.add("hidden");
+ drawingMode=true;$("center").classList.add("drawing-mode");$("drawingWorkspace").classList.add("open");$("drawingTab").classList.add("active");$("viewportEmpty").classList.add("hidden");
  if(!builderRoot)makeStarterRig();else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}
+ requestAnimationFrame(()=>resize());
 }
 function closeDrawingMode(){
- drawingMode=false;$("drawingWorkspace").classList.remove("open");$("timelinePanel").style.display="";$("properties").style.display="";$("jsonPreview").style.display="";$("jsonHeading").style.display="";$("drawingTab").classList.remove("active");
+ drawingMode=false;$("center").classList.remove("drawing-mode");$("drawingWorkspace").classList.remove("open");$("drawingTab").classList.remove("active");
  if(builderRoot)scene.remove(builderRoot);
+ requestAnimationFrame(()=>resize());
 }
 
 function init3D(){
