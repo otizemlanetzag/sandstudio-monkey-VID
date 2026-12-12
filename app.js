@@ -2,12 +2,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
 const $ = id => document.getElementById(id);
 const project = { projectVersion:"1.0", exportCameraAngle:{x:0,y:0,z:0}, timeline:[] };
 let renderer, scene, camera, orbit, grid, selectedId=null, selectedObject=null, playing=false, currentTime=0, duration=10, zoom=100, recording=false, recordStart=0, recordLast=0, motionTimer=null, dragging=null, pointerDown=null, tool="select", toastTimer;
 const objects=new Map(), mediaURLs=new Map(), redMarkers=new Map(), videoElements=new Map(), audioElements=new Map();
 const paintedFaces=new Map(),paintOverlays=new Map();
+let drawingMode=false,builderRoot=null,builderJoints=new Map(),builderSelected=null,builderJointMarkers=[];
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 const clock=new THREE.Clock();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -126,6 +128,76 @@ function performPlaneCut(hit){
  group.add(...sides);mesh.parent.add(group);mesh.parent.remove(mesh);mesh.geometry.dispose();tool="select";$("cutPlaneTool").classList.remove("active");$("selectTool").classList.add("active");markDirty();notify("Cut complete. Click the smaller side to rotate it, or add a red pivot.");
 }
 
+
+function builderMaterial(color){return new THREE.MeshStandardMaterial({color,roughness:.72,metalness:0})}
+function builderJoint(name,parent,position){
+ const joint=new THREE.Group();joint.name=name;joint.position.set(...position);joint.userData.isRigJoint=true;parent.add(joint);builderJoints.set(name,joint);
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),new THREE.MeshBasicMaterial({color:0xff334d,depthTest:false}));marker.position.set(0,0,0);marker.renderOrder=1000;marker.userData.builderJoint=name;joint.add(marker);builderJointMarkers.push(marker);
+ builderSelected=name;return joint;
+}
+function builderPart(parent,name,geometry,position,material){
+ const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.position.set(...position);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function builderCapsuleBetween(parent,name,a,b,radius,material){
+ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=B.clone().sub(A),mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,Math.max(.01,delta.length()-radius*2),5,10),material);
+ mesh.name=name;mesh.position.copy(A.clone().add(B).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function makeStarterRig(){
+ builderJoints.clear();builderJointMarkers=[];builderRoot=new THREE.Group();builderRoot.name="Rigged character";
+ const fur=builderMaterial(0x9b9b9b),light=builderMaterial(0xc8c8c8),pink=builderMaterial(0xe99cae),dark=builderMaterial(0x252532);
+ const torso=builderJoint("Root",builderRoot,[0,1.05,0]);
+ builderPart(torso,"Torso",new THREE.CapsuleGeometry(.43,.95,8,16),[0,.12,0],fur).rotation.z=Math.PI/2;
+ builderPart(torso,"Chest",new THREE.SphereGeometry(.43,20,14),[.48,.12,0],fur);
+ const neck=builderJoint("Neck",torso,[.72,.24,0]);builderPart(neck,"Neck",new THREE.CapsuleGeometry(.19,.35,6,12),[.12,.16,0],fur).rotation.z=-.45;
+ const head=builderJoint("Head",neck,[.25,.36,0]);builderPart(head,"Head mesh",new THREE.SphereGeometry(.34,24,18),[.12,.08,0],fur);
+ for(const side of [-1,1]){const ear=builderPart(head,"Ear",new THREE.ConeGeometry(.12,.34,12),[.02,.39,side*.2],fur);ear.rotation.z=-.15;builderPart(head,"Inner ear",new THREE.ConeGeometry(.065,.24,12),[.02,.4,side*.2+.035],pink).rotation.z=-.15;builderPart(head,"Eye",new THREE.SphereGeometry(.045,12,8),[.39,.12,side*.19],dark)}
+ const tail=builderJoint("Tail",torso,[-.65,.22,0]);builderCapsuleBetween(tail,"Tail base",[0,0,0],[-.4,.16,0],.11,fur);const tailTip=builderJoint("Tail tip",tail,[-.4,.16,0]);builderCapsuleBetween(tailTip,"Tail tip mesh",[0,0,0],[-.48,.35,0],.085,fur);
+ for(const x of [-.34,.48])for(const z of [-.25,.25]){
+  const name=(x<0?"Rear":"Front")+" leg "+(z<0?"L":"R"),hip=builderJoint(name,torso,[x,-.18,z]);
+  builderCapsuleBetween(hip,name+" upper",[0,0,0],[.02,-.48,0],.115,fur);
+  const knee=builderJoint(name+" knee",hip,[.02,-.48,0]);builderCapsuleBetween(knee,name+" lower",[0,0,0],[.12,-.42,0],.085,light);
+  const paw=builderJoint(name+" paw",knee,[.12,-.42,0]);builderPart(paw,name+" paw mesh",new THREE.SphereGeometry(.13,16,10),[.08,-.02,0],light).scale.set(1,.65,1);
+ }
+ builderSelected="Root";selectBuilderJoint("Root");orbit.target.set(0,1,0);camera.position.set(0,2.8,6);notify("Starter rig created. Select a joint, add parts, and rotate it.");
+}
+function selectBuilderJoint(name){
+ if(!builderJoints.has(name))return;builderSelected=name;
+ const select=$("builderJointSelect");if(select){select.innerHTML="";for(const key of builderJoints.keys()){const o=document.createElement("option");o.value=key;o.textContent=key;select.appendChild(o)}select.value=name}
+ const joint=builderJoints.get(name);$("builderJointName").textContent=name;
+}
+function addBuilderJoint(){
+ if(!builderRoot)return;const parent=builderJoints.get(builderSelected)||builderRoot,name="Joint "+(builderJoints.size+1);
+ const joint=builderJoint(name,parent,[0,-.35,0]);builderPart(joint,name+" bone",new THREE.CapsuleGeometry(.08,.55,5,10),[0,-.28,0],builderMaterial(0x9b82ff));selectBuilderJoint(name);markBuilderDirty();
+}
+function addBuilderShape(kind){
+ if(!builderRoot)return;const parent=builderJoints.get(builderSelected)||builderRoot,mat=builderMaterial(0x9b82ff);let geo;
+ if(kind==="sphere")geo=new THREE.SphereGeometry(.22,20,14);
+ else if(kind==="box")geo=new THREE.BoxGeometry(.38,.38,.38);
+ else geo=new THREE.CapsuleGeometry(.13,.55,6,12);
+ builderPart(parent,kind+" part "+(parent.children.length+1),geo,[0,-.18,0],mat);markBuilderDirty();
+}
+function markBuilderDirty(){if($("builderStatus"))$("builderStatus").textContent="Unsaved model changes";}
+function updateBuilderRotation(axis,value){const joint=builderJoints.get(builderSelected);if(!joint)return;joint.rotation[axis]=Number(value)*Math.PI/180;const out=$("builder"+axis.toUpperCase()+"Value");if(out)out.textContent=value+"°";markBuilderDirty()}
+function addRigToProject(){
+ if(!builderRoot)return notify("Create a model first");
+ const root=builderRoot;root.updateMatrixWorld(true);
+ const item={id:uid(),name:"Rigged model",type:"model3D",src:"built-in-rig.glb",layer:project.timeline.length,startTime:currentTime,duration:5,position:[0,0,0],rotation:[0,0,0],redPoints:[],motionTrack:[]};
+ const markers=[];let n=0;for(const [name,joint] of builderJoints){const marker=joint.children.find(x=>x.userData.builderJoint===name);if(!marker)continue;const id="joint_"+(++n);marker.userData.jointId=id;marker.userData.pivotGroup=joint;item.redPoints.push({jointId:id,position:joint.position.toArray(),partId:name});markers.push(marker)}
+ addItem(item,root);redMarkers.set(item.id,markers);builderRoot=null;builderJoints.clear();builderJointMarkers=[];closeDrawingMode();notify("Rigged model added to the project timeline");
+}
+async function exportRigGLB(){
+ if(!builderRoot)return notify("Create a model first");
+ try{const exporter=new GLTFExporter();const data=await exporter.parseAsync(builderRoot,{binary:true,trs:true});const blob=new Blob([data],{type:"model/gltf-binary"});download(blob,"rigged-model.glb");notify("Rigged GLB exported")}catch(e){notify("GLB export failed: "+e.message)}
+}
+function openDrawingMode(){
+ drawingMode=true;$("drawingWorkspace").classList.add("open");$("timelinePanel").style.display="none";$("properties").style.display="none";$("jsonPreview").style.display="none";$("jsonHeading").style.display="none";$("drawingTab").classList.add("active");$("viewportEmpty").classList.add("hidden");
+ if(!builderRoot)makeStarterRig();else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}
+}
+function closeDrawingMode(){
+ drawingMode=false;$("drawingWorkspace").classList.remove("open");$("timelinePanel").style.display="";$("properties").style.display="";$("jsonPreview").style.display="";$("jsonHeading").style.display="";$("drawingTab").classList.remove("active");
+ if(builderRoot)scene.remove(builderRoot);
+}
+
 function init3D(){
  const host=$("viewport"); scene=new THREE.Scene();scene.background=new THREE.Color(0x151b28);
  camera=new THREE.PerspectiveCamera(45,1,.1,1000);camera.position.set(0,3.5,9);
@@ -162,6 +234,7 @@ function closeEditor(){$("modelPopover").classList.remove("open")}
 function updatePlayhead(){const x=currentTime*zoom;$("playhead").style.left=x+"px";$("timeReadout").textContent=fmt(currentTime)}
 function onPointerDown(e){
  if(e.button!==0)return;
+ if(drawingMode){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([...builderJoints.values()],true).filter(h=>h.object.userData.builderJoint);if(hits.length){selectBuilderJoint(hits[0].object.userData.builderJoint);return}return;}
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
  raycaster.setFromCamera(pointer,camera);
