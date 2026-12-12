@@ -396,7 +396,15 @@ function closeEditor(){$("modelPopover").classList.remove("open")}
 function updatePlayhead(){const x=currentTime*zoom;$("playhead").style.left=x+"px";$("timeReadout").textContent=fmt(currentTime)}
 function onPointerDown(e){
  if(e.button!==0)return;
- if(drawingMode){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(builderRoot,true);const jointHit=hits.find(h=>h.object.userData.builderJoint);if(jointHit){selectBuilderJoint(jointHit.object.userData.builderJoint);selectBuilderPart(null);return}const partHit=hits.find(h=>h.object.isMesh&&h.object.userData.builderPart);if(partHit){selectBuilderPart(partHit.object);return}selectBuilderPart(null);return;}
+ if(drawingMode){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(builderRoot,true);const jointHit=hits.find(h=>h.object.userData.builderJoint);if(jointHit){selectBuilderJoint(jointHit.object.userData.builderJoint);selectBuilderPart(null);return}const partHit=hits.find(h=>h.object.isMesh&&h.object.userData.builderPart);if(partHit){
+  const mesh=partHit.object;selectBuilderPart(mesh);
+  const worldPos=mesh.getWorldPosition(new THREE.Vector3()),normal=camera.getWorldDirection(new THREE.Vector3()).normalize();
+  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,worldPos);
+  const hitPoint=raycaster.ray.intersectPlane(plane,new THREE.Vector3())||worldPos.clone();
+  pointerDown={mode:"builderMove",target:mesh,plane,offset:worldPos.sub(hitPoint),pointerId:e.pointerId};
+  orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return;
+ }
+ selectBuilderPart(null);return;}
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
  raycaster.setFromCamera(pointer,camera);
@@ -441,8 +449,22 @@ function onPointerDown(e){
  orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);if(recording)recordLast=performance.now();
 }
 function objectsHas(o){return [...objects.values()].includes(o)}
-function onPointerMove(e){if(!pointerDown||!selectedObject)return;if(pointerDown.mode==="paint"){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(selectedObject,true).find(h=>h.object.isMesh&&!h.object.userData.paintOverlay);if(hit)paintMeshFaces(hit);return}const dx=(e.clientX-pointerDown.x)*.012,dy=(e.clientY-pointerDown.y)*.012;if(pointerDown.mode==="pivot"){pointerDown.target.rotation.y=pointerDown.rotation.y+dx;pointerDown.target.rotation.x=pointerDown.rotation.x+dy;pointerDown.target.updateMatrix();pointerDown.target.updateMatrixWorld(true)}else if(pointerDown.mode==="rotate"){selectedObject.rotation.y=pointerDown.rotation.y+dx;selectedObject.rotation.x=pointerDown.rotation.x+dy}else{selectedObject.position.x=pointerDown.position.x+dx;selectedObject.position.y=Math.max(0,pointerDown.position.y-dy)}const item=getItem(selectedId);if(recording)captureMotion();else if(item&&item.motionTrack?.length<=1){item.position=selectedObject.position.toArray();item.rotation=[selectedObject.rotation.x,selectedObject.rotation.y,selectedObject.rotation.z];if(item.motionTrack?.[0]){item.motionTrack[0].position=[...item.position];item.motionTrack[0].rotation=[...item.rotation]}}markDirty()}
-function onPointerUp(){const changed=!!pointerDown&&pointerDown.mode!=="paint";if(pointerDown&&recording)captureMotion();pointerDown=null;if(orbit)orbit.enabled=true;if(changed)markDirty()}
+function onPointerMove(e){
+ if(pointerDown?.mode==="builderMove"){
+  const rect=renderer.domElement.getBoundingClientRect();
+  pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hitPoint=raycaster.ray.intersectPlane(pointerDown.plane,new THREE.Vector3());
+  if(hitPoint){
+   const worldTarget=hitPoint.add(pointerDown.offset),localTarget=pointerDown.target.parent?pointerDown.target.parent.worldToLocal(worldTarget):worldTarget;
+   pointerDown.target.position.copy(localTarget);pointerDown.target.updateMatrixWorld(true);
+   if(builderSelectionHelper)builderSelectionHelper.update();
+   markBuilderDirty();
+  }
+  return;
+ }
+ if(!pointerDown||!selectedObject)return;if(pointerDown.mode==="paint"){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(selectedObject,true).find(h=>h.object.isMesh&&!h.object.userData.paintOverlay);if(hit)paintMeshFaces(hit);return}const dx=(e.clientX-pointerDown.x)*.012,dy=(e.clientY-pointerDown.y)*.012;if(pointerDown.mode==="pivot"){pointerDown.target.rotation.y=pointerDown.rotation.y+dx;pointerDown.target.rotation.x=pointerDown.rotation.x+dy;pointerDown.target.updateMatrix();pointerDown.target.updateMatrixWorld(true)}else if(pointerDown.mode==="rotate"){selectedObject.rotation.y=pointerDown.rotation.y+dx;selectedObject.rotation.x=pointerDown.rotation.x+dy}else{selectedObject.position.x=pointerDown.position.x+dx;selectedObject.position.y=Math.max(0,pointerDown.position.y-dy)}const item=getItem(selectedId);if(recording)captureMotion();else if(item&&item.motionTrack?.length<=1){item.position=selectedObject.position.toArray();item.rotation=[selectedObject.rotation.x,selectedObject.rotation.y,selectedObject.rotation.z];if(item.motionTrack?.[0]){item.motionTrack[0].position=[...item.position];item.motionTrack[0].rotation=[...item.rotation]}}markDirty()}
+function onPointerUp(){const mode=pointerDown?.mode,changed=!!pointerDown&&mode!=="paint";if(pointerDown&&recording&&mode!=="builderMove")captureMotion();pointerDown=null;if(orbit)orbit.enabled=true;if(changed&&mode!=="builderMove")markDirty();}
 function paintMeshFaces(hit){
  const mesh=hit.object;if(!mesh?.isMesh||mesh.isSkinnedMesh||mesh.isInstancedMesh||Object.keys(mesh.geometry?.morphAttributes||{}).length){notify("This mesh type cannot be safely separated with the paint tool");return}
  const g=mesh.geometry,pos=g.attributes.position,index=g.index;if(!pos||!Number.isInteger(hit.faceIndex)){notify("Select a regular mesh surface");return}
