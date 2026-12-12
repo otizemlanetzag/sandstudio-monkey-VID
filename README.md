@@ -50,9 +50,14 @@ An extension archive is a ZIP file with the `.mse` extension. It must contain `m
 }
 ```
 
-See `examples/timeline-inspector/` for a minimal working example. Zip the contents of that folder (so `manifest.json` is at the ZIP root), rename the ZIP file to `.mse`, and load it with **Extensions**. Inside `main.js`, use `await window.mse.read_timeline()` to read the timeline array, or `await window.mse.write_json(projectDocument)` to replace the project JSON. The host asks for approval before running an extension and displays requested API permissions and network origins. The extension iframe has no same-origin access to the editor.
+See `examples/timeline-inspector/` for a minimal working example. Zip the contents of that folder (so `manifest.json` is at the ZIP root), rename the ZIP file to `.mse`, and load it with **Extensions**. Inside `main.js`, use `await window.mse.read_timeline()` to read the timeline array, or `await window.mse.write_json(projectDocument)` to replace the project JSON. Model-drawing agents can request `read_model_sources` and `write_model_sources` to read or replace `{obj, mtl}` text in the Model drawing tab. They can request `read_rig` and `write_rig` to inspect the bone hierarchy and set joint rotations (radians) by joint name. Each method requires its matching permission in `manifest.json`; the host asks for approval before running an extension and displays requested API permissions and network origins. The extension iframe has no same-origin access to the editor.
 
 This is an early extension sandbox, not a complete security audit. Do not install untrusted extensions. ZIP assets and richer extension UI integration are still future work.
+
+
+### Model drawing and skeletal export
+
+The Model drawing editor uses a hierarchical `THREE.Bone` rig. OBJ geometry and MTL material definitions can be supplied in the editor or edited by an approved MSE agent. On GLB export, mesh parts are converted to `SkinnedMesh` objects with per-vertex bone weights and a shared skeleton, so the exported GLB contains actual glTF skin/joint data rather than only pivot groups. OBJ itself has no standard bone data; bones are supplied by the editor rig and attached to imported geometry according to the selected joint.
 
 ## Data model
 
