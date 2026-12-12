@@ -16,7 +16,7 @@
     <div class="project-name"><span class="live-dot"></span><span id="projectTitle">Untitled project</span><span class="saved" id="saveState">All changes saved</span></div>
     <div class="top-actions">
       <button class="btn subtle" id="undoAction" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button class="btn subtle" id="redoAction" title="Redo (Ctrl+Y)" disabled>↷ Redo</button><button class="btn subtle" id="openProject">Open project</button>
-      <button class="btn subtle" id="openExtension">Extensions</button>
+      <button class="btn subtle" id="drawingTab">✎ Model drawing</button><button class="btn subtle" id="openExtension">Extensions</button>
       <button class="btn subtle" id="saveProject">Save JSON</button>
       <button class="btn primary" id="exportVideo">↗ Export video</button>
     </div>
@@ -46,7 +46,8 @@
         <div class="viewport-bottom"><span><i class="key-dot"></i> Drag to move</span><span><kbd>CTRL</kbd> + drag to rotate</span><span><kbd>ALT</kbd> + drag red point to pivot</span></div>
         <div class="model-popover" id="modelPopover"><div class="popover-head"><b>MODEL EDITOR</b><button class="icon-btn" id="closeEditor">×</button></div><div class="popover-content"><span class="muted" id="selectedModelName">No model selected</span><div class="editor-buttons"><button class="btn primary" id="recordMotion">● Record motion</button><button class="btn subtle" id="stopRecord" disabled>Stop</button></div><div class="editor-buttons"><button class="btn subtle" id="addRedPoint">＋ Add red point</button><button class="btn subtle" id="resetModel">Reset pose</button></div><p class="microcopy" id="paintHelp">Cut plane: orbit until the limb base faces you, then click the cut location.</p><p class="microcopy">Move or rotate the model in the viewport. Motion is captured against the master timeline.</p></div></div>
       </div>
-      <div class="timeline-panel">
+      <section class="drawing-workspace" id="drawingWorkspace"><div class="drawing-head"><b>MODEL DRAWING · SKELETAL EDITOR</b><span id="builderStatus">Starter rig ready</span></div><div class="drawing-tools"><button class="btn primary" id="builderStarter">New starter rig</button><label>Joint <select id="builderJointSelect"></select></label><button class="btn subtle" id="builderAddJoint">＋ Child joint</button><button class="btn subtle" id="builderAddSphere">＋ Sphere</button><button class="btn subtle" id="builderAddCapsule">＋ Capsule</button><button class="btn subtle" id="builderAddBox">＋ Box</button><button class="btn subtle" id="builderAddProject">Add to timeline</button><button class="btn primary" id="builderExport">Export GLB</button></div><div class="drawing-controls"><b>Selected joint: <span id="builderJointName">Root</span></b><label>Rotate X <input id="builderX" type="range" min="-180" max="180" value="0"><span id="builderXValue">0°</span></label><label>Rotate Y <input id="builderY" type="range" min="-180" max="180" value="0"><span id="builderYValue">0°</span></label><label>Rotate Z <input id="builderZ" type="range" min="-180" max="180" value="0"><span id="builderZValue">0°</span></label><small>Click a red joint marker in the viewport to select it. Added shapes attach to the selected joint.</small></div></section>
+      <div class="timeline-panel" id="timelinePanel">
         <div class="timeline-header"><div class="timeline-title">MASTER TIMELINE <span class="muted" id="durationLabel">00:10</span></div><div class="transport"><button class="transport-btn" id="toStart">|◀</button><button class="transport-btn play" id="playPause">▶</button><button class="transport-btn" id="toEnd">▶|</button><span class="time-readout" id="timeReadout">00:00.00</span></div><div class="timeline-zoom"><button class="tool-btn" id="zoomOut">−</button><span id="zoomLabel">100%</span><button class="tool-btn" id="zoomIn">＋</button></div></div>
         <div class="timeline-body">
           <div class="track-labels" id="trackLabels"><div class="ruler-spacer">TRACKS</div></div>
@@ -57,7 +58,7 @@
     <aside class="sidebar right">
       <div class="panel-heading"><span>PROPERTIES</span><span class="muted">LIVE JSON</span></div>
       <div id="properties" class="properties"><div class="empty-small">Select an item to inspect its properties.</div></div>
-      <div class="json-heading"><span>PROJECT JSON</span><button class="icon-btn" id="copyJson" title="Copy JSON">▢</button></div>
+      <div class="json-heading" id="jsonHeading"><span>PROJECT JSON</span><button class="icon-btn" id="copyJson" title="Copy JSON">▢</button></div>
       <pre class="json-preview" id="jsonPreview">{
   "projectVersion": "1.0",
   "timeline": []
