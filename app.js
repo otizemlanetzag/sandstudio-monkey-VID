@@ -143,7 +143,8 @@ function builderCapsuleBetween(parent,name,a,b,radius,material){
  mesh.name=name;mesh.position.copy(A.clone().add(B).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
 function makeStarterRig(){
- builderJoints.clear();builderJointMarkers=[];builderRoot=new THREE.Group();builderRoot.name="Rigged character";
+ if(builderRoot&&builderRoot.parent)builderRoot.parent.remove(builderRoot);
+ builderJoints.clear();builderJointMarkers=[];builderRoot=new THREE.Group();builderRoot.name="Rigged character";scene.add(builderRoot);
  const fur=builderMaterial(0x9b9b9b),light=builderMaterial(0xc8c8c8),pink=builderMaterial(0xe99cae),dark=builderMaterial(0x252532);
  const torso=builderJoint("Root",builderRoot,[0,1.05,0]);
  builderPart(torso,"Torso",new THREE.CapsuleGeometry(.43,.95,8,16),[0,.12,0],fur).rotation.z=Math.PI/2;
@@ -164,6 +165,7 @@ function selectBuilderJoint(name){
  if(!builderJoints.has(name))return;builderSelected=name;
  const select=$("builderJointSelect");if(select){select.innerHTML="";for(const key of builderJoints.keys()){const o=document.createElement("option");o.value=key;o.textContent=key;select.appendChild(o)}select.value=name}
  const joint=builderJoints.get(name);$("builderJointName").textContent=name;
+ for(const axis of ["x","y","z"]){const value=Math.round(THREE.MathUtils.radToDeg(joint.rotation[axis]));$("builder"+axis.toUpperCase()).value=value;$("builder"+axis.toUpperCase()+"Value").textContent=value+"°"}
 }
 function addBuilderJoint(){
  if(!builderRoot)return;const parent=builderJoints.get(builderSelected)||builderRoot,name="Joint "+(builderJoints.size+1);
