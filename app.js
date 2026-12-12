@@ -255,6 +255,7 @@ function separatePaintedPart(){
  // Preserve the complete pre-cut topology so Undo can restore it even if the
  // original geometry is disposed after a successful split.
  clearTimeout(historyTimer);captureHistorySnapshot();
+ notify("Unsafe operation blocked: painted surface patches are not complete limbs. Use Undo to restore the model. A true closed-loop mesh cut is required before separation can be enabled.");return;
  const entries=[...paintedFaces.entries()].filter(([mesh,faces])=>mesh.parent&&faces.size>0);if(entries.length!==1){notify(entries.length?"Separate one mesh at a time":"Paint a region on the model first");return}
  const [mesh,selected]=entries[0],g=mesh.geometry,index=g.index,faceCount=Math.floor((index?index.count:g.attributes.position.count)/3);if(selected.size>=faceCount){notify("The whole mesh is marked. Paint a smaller region first");return}
  const picked=[...selected].filter(f=>f>=0&&f<faceCount).sort((a,b)=>a-b),remaining=Array.from({length:faceCount},(_,i)=>i).filter(f=>!selected.has(f));if(!picked.length||!remaining.length)return;
