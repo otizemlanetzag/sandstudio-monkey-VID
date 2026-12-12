@@ -35,3 +35,38 @@
 .center.drawing-mode .paint3d-layout{max-height:none}
 .center.drawing-mode .drawing-obj-import{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:760px){.center.drawing-mode .drawing-workspace{max-height:55%}.center.drawing-mode .drawing-obj-import{grid-template-columns:1fr}}
+
+
+/* Drawing tab: Paint 3D tools on the left and OBJ/MTL editors on the right */
+.center.drawing-mode~.sidebar.right{display:flex}
+.workspace:has(.center.drawing-mode){grid-template-columns:210px minmax(360px,1fr) 290px}
+.sidebar.left.drawing-tools-sidebar>.panel-heading,
+.sidebar.right.drawing-obj-sidebar>.panel-heading{height:47px;flex:none}
+.sidebar.left.drawing-tools-sidebar>.asset-actions,
+.sidebar.left.drawing-tools-sidebar>.section-heading,
+.sidebar.left.drawing-tools-sidebar>.layer-list,
+.sidebar.left.drawing-tools-sidebar>.sidebar-footer{display:none}
+.sidebar.left.drawing-tools-sidebar .paint3d-toolbox{display:flex;flex-direction:column;gap:8px;padding:10px;overflow:auto}
+.sidebar.left.drawing-tools-sidebar .paint3d-section{width:100%;padding:10px}
+.sidebar.left.drawing-tools-sidebar .paint-tool{padding:8px;font-size:11px}
+.sidebar.right.drawing-obj-sidebar>.properties,
+.sidebar.right.drawing-obj-sidebar>.json-heading,
+.sidebar.right.drawing-obj-sidebar>.json-preview,
+.sidebar.right.drawing-obj-sidebar>.right-footer{display:none}
+.sidebar.right.drawing-obj-sidebar .drawing-obj-import{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto;padding:12px;margin:0;border:0}
+.sidebar.right.drawing-obj-sidebar .drawing-import-title{font-size:10px}
+.sidebar.right.drawing-obj-sidebar .drawing-obj-import label{display:flex;flex-direction:column;gap:6px}
+.sidebar.right.drawing-obj-sidebar .drawing-obj-import textarea{min-height:180px;resize:vertical;font-size:10px}
+.sidebar.right.drawing-obj-sidebar .drawing-tools{display:flex;flex-direction:column;align-items:stretch}
+.sidebar.right.drawing-obj-sidebar .drawing-tools .btn{width:100%}
+.center.drawing-mode .paint3d-layout{display:block;max-height:none;overflow:visible}
+.center.drawing-mode .paint3d-inspector{width:100%}
+.center.drawing-mode .drawing-workspace{max-height:48%;overflow:auto}
+@media(max-width:950px){
+ .workspace:has(.center.drawing-mode){grid-template-columns:170px minmax(280px,1fr) 250px}
+ .workspace:has(.center.drawing-mode)>.sidebar.right{display:flex}
+}
+@media(max-width:760px){
+ .workspace:has(.center.drawing-mode){grid-template-columns:145px minmax(240px,1fr) 220px;overflow:auto}
+ .sidebar.right.drawing-obj-sidebar .drawing-obj-import textarea{min-height:130px}
+}
