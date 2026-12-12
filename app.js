@@ -10,7 +10,7 @@ const project = { projectVersion:"1.0", exportCameraAngle:{x:0,y:0,z:0}, timelin
 let renderer, scene, camera, orbit, grid, selectedId=null, selectedObject=null, playing=false, currentTime=0, duration=10, zoom=100, recording=false, recordStart=0, recordLast=0, motionTimer=null, dragging=null, pointerDown=null, tool="select", toastTimer;
 const objects=new Map(), mediaURLs=new Map(), redMarkers=new Map(), videoElements=new Map(), audioElements=new Map();
 const paintedFaces=new Map(),paintOverlays=new Map();
-let drawingMode=false,builderRoot=null,builderJoints=new Map(),builderSelected=null,builderJointMarkers=[],builderSelectedPart=null;
+let drawingMode=false,builderRoot=null,builderJoints=new Map(),builderSelected=null,builderJointMarkers=[],builderSelectedPart=null,builderSelectionHelper=null;
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 const clock=new THREE.Clock();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -223,8 +223,10 @@ function addBuilderShape(kind){
  selectBuilderPart(mesh);markBuilderDirty();
 }
 function selectBuilderPart(mesh){
+ if(builderSelectionHelper){scene.remove(builderSelectionHelper);builderSelectionHelper.geometry?.dispose();builderSelectionHelper=null}
  builderSelectedPart=mesh;$("builderObjectName").textContent=mesh?.name||"No object selected";
  if(!mesh)return;
+ builderSelectionHelper=new THREE.BoxHelper(mesh,0xffd166);scene.add(builderSelectionHelper);
  for(const axis of ["x","y","z"]){$("builderPos"+axis.toUpperCase()).value=mesh.position[axis].toFixed(2);$("builderScale"+axis.toUpperCase()).value=mesh.scale[axis].toFixed(2)}
 }
 function updateBuilderPartTransform(){
@@ -354,6 +356,7 @@ function closeDrawingMode(){
  $("leftSidebar").querySelector(".panel-heading span").textContent="PROJECT";
  $("rightPanel").querySelector(".panel-heading span").textContent="PROPERTIES";
  if(builderRoot)scene.remove(builderRoot);
+ if(builderSelectionHelper){scene.remove(builderSelectionHelper);builderSelectionHelper.geometry?.dispose();builderSelectionHelper=null;}
  requestAnimationFrame(()=>resize());
 }
 
@@ -368,7 +371,7 @@ function init3D(){
  resize();new ResizeObserver(resize).observe(host);renderer.domElement.addEventListener("pointerdown",onPointerDown);renderer.domElement.addEventListener("pointermove",onPointerMove);window.addEventListener("pointerup",onPointerUp);animate();
 }
 function resize(){if(!renderer)return;const host=$("viewport");const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(playing)advance(dt);orbit.update();renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(playing)advance(dt);if(builderSelectionHelper)builderSelectionHelper.update();orbit.update();renderer.render(scene,camera)}
 function getItem(id){return project.timeline.find(x=>x.id===id)}
 function worldPosition(obj){const p=new THREE.Vector3();obj.getWorldPosition(p);return [p.x,p.y,p.z]}
 function applyMotion(item,t){const track=(item.motionTrack||[]).filter(k=>Array.isArray(k.position)&&Array.isArray(k.rotation)).slice().sort((a,b)=>a.time-b.time);if(!track.length)return;let a=track[0],b=track[track.length-1];if(t<=a.time)b=a;else if(t>=b.time)a=b;else for(let i=0;i<track.length-1;i++){if(track[i].time<=t&&track[i+1].time>=t){a=track[i];b=track[i+1];break}}const span=b.time-a.time;const f=a===b||span<=1e-8?0:clamp((t-a.time)/span,0,1);const lerp=(x,y)=>x+(y-x)*f;const obj=objects.get(item.id);if(!obj)return;obj.position.set(...a.position.map((v,i)=>lerp(v,b.position[i])));obj.rotation.set(...a.rotation.map((v,i)=>lerp(v,b.rotation[i])));const groups=new Map((redMarkers.get(item.id)||[]).filter(m=>m.userData.pivotGroup).map(m=>[m.userData.jointId,m.userData.pivotGroup]));for(const [jointId,group] of groups){const ar=a.joints?.[jointId]||[0,0,0],br=b.joints?.[jointId]||ar;group.rotation.set(...ar.map((v,i)=>lerp(v,br[i])))}}
