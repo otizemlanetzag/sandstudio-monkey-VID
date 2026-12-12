@@ -123,9 +123,52 @@ function selectItem(id){selectedId=id;selectedObject=objects.get(id)||null;for(c
 function openEditor(){const item=getItem(selectedId);if(!item||item.type!=="model3D")return;$("modelPopover").classList.add("open");$("selectedModelName").textContent=item.name;for(const marker of redMarkers.get(item.id)||[])marker.visible=true}
 function closeEditor(){$("modelPopover").classList.remove("open")}
 function updatePlayhead(){const x=currentTime*zoom;$("playhead").style.left=x+"px";$("timeReadout").textContent=fmt(currentTime)}
-function onPointerDown(e){if(e.button!==0)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const candidates=[];for(const [id,obj] of objects){const it=getItem(id);if(it?.type==="model3D"&&obj.visible)candidates.push(obj)}const hits=raycaster.intersectObjects(candidates,true).filter(h=>!h.object.userData.paintOverlay&&!h.object.userData.jointId);if(!hits.length)return;let root=hits[0].object;while(root.parent&&!objectsHas(root))root=root.parent;const id=[...objects].find(([,o])=>o===root)?.[0];if(!id)return;selectItem(id);if(tool==="paint"){paintMeshFaces(hits[0]);pointerDown={mode:"paint"};orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return}if(tool==="joint"){let jointTarget=hits[0].object;while(jointTarget&&jointTarget!==selectedObject&&!jointTarget.userData.paintedPart)jointTarget=jointTarget.parent;if(!jointTarget?.userData.paintedPart)jointTarget=hits[0].object;addJointAt(hits[0].point,jointTarget);return}if(!selectedObject)return;const markers=redMarkers.get(id)||[];let pivotGroup=null;const markerHit=raycaster.intersectObjects(markers,false)[0];if(markerHit?.object.userData.pivotGroup)pivotGroup=markerHit.object.userData.pivotGroup;if(!pivotGroup){let node=hits[0].object;while(node&&node!==selectedObject){const marker=markers.find(m=>m.userData.pivotGroup===node);if(marker){pivotGroup=node;break}node=node.parent}}if(pivotGroup){pointerDown={x:e.clientX,y:e.clientY,rotation:pivotGroup.rotation.clone(),target:pivotGroup,mode:"pivot"};orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return}pointerDown={x:e.clientX,y:e.clientY,position:selectedObject.position.clone(),rotation:selectedObject.rotation.clone(),mode:e.ctrlKey?"rotate":"move"};orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);if(recording)recordLast=performance.now()}
+function onPointerDown(e){
+ if(e.button!==0)return;
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const candidates=[...objects].filter(([id,obj])=>getItem(id)?.type==="model3D"&&obj.visible).map(([,obj])=>obj);
+ const allHits=raycaster.intersectObjects(candidates,true);
+ const hits=allHits.filter(h=>!h.object.userData.paintOverlay&&!h.object.userData.jointId);
+ // Test pivot handles first. A tiny red marker can otherwise be hidden by the
+ // mesh/cap hit test, preventing the drag from ever entering pivot mode.
+ for(const [id,obj] of objects){
+  const markers=redMarkers.get(id)||[];
+  if(!markers.length||!obj.visible)continue;
+  const markerHit=raycaster.intersectObjects(markers,false)[0];
+  if(markerHit?.object?.userData?.pivotGroup){
+   selectItem(id);
+   pointerDown={x:e.clientX,y:e.clientY,rotation:markerHit.object.userData.pivotGroup.rotation.clone(),target:markerHit.object.userData.pivotGroup,mode:"pivot"};
+   orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return;
+  }
+ }
+ if(!hits.length)return;
+ let root=hits[0].object;while(root.parent&&!objectsHas(root))root=root.parent;
+ const id=[...objects].find(([,o])=>o===root)?.[0];if(!id)return;
+ selectItem(id);
+ if(tool==="paint"){paintMeshFaces(hits[0]);pointerDown={mode:"paint"};orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return}
+ if(tool==="joint"){
+  let jointTarget=hits[0].object;while(jointTarget&&jointTarget!==selectedObject&&!jointTarget.userData.paintedPart)jointTarget=jointTarget.parent;
+  if(!jointTarget?.userData.paintedPart)jointTarget=hits[0].object;
+  addJointAt(hits[0].point,jointTarget);return;
+ }
+ if(!selectedObject)return;
+ // Clicking anywhere on a separated part also starts its pivot drag.
+ let node=hits[0].object,pivotGroup=null;
+ while(node&&node!==selectedObject){
+  const marker=(redMarkers.get(id)||[]).find(m=>m.userData.pivotGroup===node);
+  if(marker){pivotGroup=node;break}node=node.parent;
+ }
+ if(pivotGroup){
+  pointerDown={x:e.clientX,y:e.clientY,rotation:pivotGroup.rotation.clone(),target:pivotGroup,mode:"pivot"};
+  orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);return;
+ }
+ pointerDown={x:e.clientX,y:e.clientY,position:selectedObject.position.clone(),rotation:selectedObject.rotation.clone(),mode:e.ctrlKey?"rotate":"move"};
+ orbit.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);if(recording)recordLast=performance.now();
+}
 function objectsHas(o){return [...objects.values()].includes(o)}
-function onPointerMove(e){if(!pointerDown||!selectedObject)return;if(pointerDown.mode==="paint"){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(selectedObject,true).find(h=>h.object.isMesh&&!h.object.userData.paintOverlay);if(hit)paintMeshFaces(hit);return}const dx=(e.clientX-pointerDown.x)*.012,dy=(e.clientY-pointerDown.y)*.012;if(pointerDown.mode==="pivot"){pointerDown.target.rotation.y=pointerDown.rotation.y+dx;pointerDown.target.rotation.x=pointerDown.rotation.x+dy}else if(pointerDown.mode==="rotate"){selectedObject.rotation.y=pointerDown.rotation.y+dx;selectedObject.rotation.x=pointerDown.rotation.x+dy}else{selectedObject.position.x=pointerDown.position.x+dx;selectedObject.position.y=Math.max(0,pointerDown.position.y-dy)}const item=getItem(selectedId);if(recording)captureMotion();else if(item&&item.motionTrack?.length<=1){item.position=selectedObject.position.toArray();item.rotation=[selectedObject.rotation.x,selectedObject.rotation.y,selectedObject.rotation.z];if(item.motionTrack?.[0]){item.motionTrack[0].position=[...item.position];item.motionTrack[0].rotation=[...item.rotation]}}markDirty()}
+function onPointerMove(e){if(!pointerDown||!selectedObject)return;if(pointerDown.mode==="paint"){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(selectedObject,true).find(h=>h.object.isMesh&&!h.object.userData.paintOverlay);if(hit)paintMeshFaces(hit);return}const dx=(e.clientX-pointerDown.x)*.012,dy=(e.clientY-pointerDown.y)*.012;if(pointerDown.mode==="pivot"){pointerDown.target.rotation.y=pointerDown.rotation.y+dx;pointerDown.target.rotation.x=pointerDown.rotation.x+dy;pointerDown.target.updateMatrix();pointerDown.target.updateMatrixWorld(true)}else if(pointerDown.mode==="rotate"){selectedObject.rotation.y=pointerDown.rotation.y+dx;selectedObject.rotation.x=pointerDown.rotation.x+dy}else{selectedObject.position.x=pointerDown.position.x+dx;selectedObject.position.y=Math.max(0,pointerDown.position.y-dy)}const item=getItem(selectedId);if(recording)captureMotion();else if(item&&item.motionTrack?.length<=1){item.position=selectedObject.position.toArray();item.rotation=[selectedObject.rotation.x,selectedObject.rotation.y,selectedObject.rotation.z];if(item.motionTrack?.[0]){item.motionTrack[0].position=[...item.position];item.motionTrack[0].rotation=[...item.rotation]}}markDirty()}
 function onPointerUp(){const changed=!!pointerDown&&pointerDown.mode!=="paint";if(pointerDown&&recording)captureMotion();pointerDown=null;if(orbit)orbit.enabled=true;if(changed)markDirty()}
 function paintMeshFaces(hit){
  const mesh=hit.object;if(!mesh?.isMesh||mesh.isSkinnedMesh||mesh.isInstancedMesh||Object.keys(mesh.geometry?.morphAttributes||{}).length){notify("This mesh type cannot be safely separated with the paint tool");return}
@@ -223,17 +266,7 @@ function separatePaintedPart(){
  const sourceCapMaterial=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;const capMaterial=sourceCapMaterial.clone();capMaterial.side=THREE.DoubleSide;
  const partCap=new THREE.Mesh(capGeometry.clone(),capMaterial);partCap.name="Part cut cap";partCap.userData.cutCap=true;partCap.castShadow=true;partCap.receiveShadow=true;part.add(partCap);
  const bodyCap=new THREE.Mesh(capGeometry.clone(),capMaterial);bodyCap.name="Body cut cap";bodyCap.userData.cutCap=true;bodyCap.castShadow=true;bodyCap.receiveShadow=true;rest.add(bodyCap);
- // A rounded connector remains with the torso and overlaps the limb base.
- // This hides the opening when the limb is rotated instead of relying on two
- // flat cut faces staying perfectly aligned.
- const jointCenter=new THREE.Vector3();let boundaryCount=0,boundaryRadius=0;
- for(const loop of loops)for(const p of loop){jointCenter.add(p);boundaryCount++}
- if(boundaryCount){jointCenter.multiplyScalar(1/boundaryCount);for(const loop of loops)for(const p of loop)boundaryRadius+=p.distanceTo(jointCenter);boundaryRadius/=boundaryCount}
- if(boundaryRadius>1e-5){
-  const connectorMaterial=capMaterial.clone();connectorMaterial.side=THREE.DoubleSide;
-  const connector=new THREE.Mesh(new THREE.SphereGeometry(boundaryRadius*1.02,24,16),connectorMaterial);
-  connector.name="Rounded joint connector";connector.position.copy(jointCenter);connector.scale.set(1,1,1);connector.castShadow=true;connector.receiveShadow=true;connector.userData.jointConnector=true;rest.add(connector);
- }
+ // Do not add a spherical connector: it obscures the limb and pivot.
  container.add(rest,part);parent.add(container);parent.remove(mesh);capGeometry.dispose();g.dispose();paintedFaces.delete(mesh);const overlay=paintOverlays.get(mesh);if(overlay){overlay.geometry.dispose();overlay.material.dispose();paintOverlays.delete(mesh)}tool="select";$("paintPartTool").classList.remove("active");$("selectTool").classList.add("active");markDirty();notify("Separated the part and sealed the cut surface. Add a red pivot point to rotate it.");
 }
 function addJointAt(point,partMesh=null){const item=getItem(selectedId);if(!item||!selectedObject)return;selectedObject.updateWorldMatrix(true,true);const id="joint_"+((item.redPoints||[]).length+1);const worldPoint=point.clone();const local=selectedObject.worldToLocal(worldPoint.clone());let pivotGroup=null;if(partMesh?.isMesh&&partMesh!==selectedObject){partMesh.updateWorldMatrix(true,false);const worldMatrix=partMesh.matrixWorld.clone();pivotGroup=new THREE.Group();pivotGroup.name=id;pivotGroup.position.copy(local);selectedObject.add(pivotGroup);selectedObject.updateWorldMatrix(true,true);pivotGroup.updateWorldMatrix(true,false);if(partMesh.parent)partMesh.parent.remove(partMesh);pivotGroup.add(partMesh);pivotGroup.updateWorldMatrix(true,false);const relative=new THREE.Matrix4().copy(pivotGroup.matrixWorld).invert().multiply(worldMatrix);partMesh.matrix.copy(relative);partMesh.matrixAutoUpdate=false;partMesh.matrixWorldNeedsUpdate=true;partMesh.updateWorldMatrix(true,true)}item.redPoints=item.redPoints||[];item.redPoints.push({jointId:id,position:local.toArray(),partId:partMesh?.name||null});selectedObject.updateWorldMatrix(true,true);const worldScale=selectedObject.getWorldScale(new THREE.Vector3());const bounds=new THREE.Box3().setFromObject(selectedObject);const modelSize=bounds.getSize(new THREE.Vector3()).length();const worldRadius=clamp(modelSize*.006,.012,.03);const localRadius=worldRadius/Math.max(.0001,Math.abs(worldScale.x));const marker=new THREE.Mesh(new THREE.SphereGeometry(localRadius,12,8),new THREE.MeshBasicMaterial({color:0xff303f,depthTest:false,depthWrite:false}));marker.position.set(0,0,0);marker.renderOrder=999;marker.frustumCulled=false;marker.visible=true;marker.userData={jointId:id,pivotGroup};if(pivotGroup){pivotGroup.add(marker)}else{marker.position.copy(local);selectedObject.add(marker)}if(!redMarkers.has(item.id))redMarkers.set(item.id,[]);redMarkers.get(item.id).push(marker);markDirty();notify(pivotGroup?"Pivot attached to selected model part":"Pivot point placed")}
