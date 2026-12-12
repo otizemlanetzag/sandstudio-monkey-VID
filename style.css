@@ -70,3 +70,23 @@
  .workspace:has(.center.drawing-mode){grid-template-columns:145px minmax(240px,1fr) 220px;overflow:auto}
  .sidebar.right.drawing-obj-sidebar .drawing-obj-import textarea{min-height:130px}
 }
+
+
+/* Allow the complete studio UI to scroll instead of clipping controls below the fold */
+html{min-height:100%;overflow-x:hidden;overflow-y:auto}
+body{min-height:100vh;height:auto;overflow-x:hidden;overflow-y:auto}
+.topbar{position:sticky;top:0;z-index:30}
+.workspace{height:auto;min-height:calc(100vh - 64px);align-items:stretch}
+.center{min-height:calc(100vh - 64px);height:auto}
+.sidebar{min-height:calc(100vh - 64px);height:auto;overflow:visible}
+.sidebar.left.drawing-tools-sidebar,
+.sidebar.right.drawing-obj-sidebar{min-height:calc(100vh - 64px);overflow:visible}
+.center.drawing-mode .viewport-wrap{min-height:360px;flex:1 0 360px}
+.center.drawing-mode .drawing-workspace{max-height:none;overflow:visible}
+.center.drawing-mode .paint3d-layout{max-height:none;overflow:visible}
+@media(max-width:650px){
+ body{overflow-x:hidden;overflow-y:auto}
+ .workspace{height:auto;min-height:calc(100vh - 64px)}
+ .center{min-height:calc(100vh - 64px)}
+ .center.drawing-mode .viewport-wrap{min-height:360px}
+}
