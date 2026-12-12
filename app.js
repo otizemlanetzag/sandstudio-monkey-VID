@@ -284,13 +284,48 @@ async function exportRigGLB(){
  if(!builderRoot)return notify("Create a model first");
  try{const exporter=new GLTFExporter();const rig=buildSkinnedExportRoot();const data=await exporter.parseAsync(rig,{binary:true,trs:true});const blob=new Blob([data],{type:"model/gltf-binary"});download(blob,"rigged-model.glb");notify("Rigged GLB exported")}catch(e){notify("GLB export failed: "+e.message)}
 }
+function dockDrawingPanel(node,target){
+ if(!node.__drawingHome){
+  node.__drawingHome=document.createComment("drawing panel original position");
+  node.parentNode.insertBefore(node.__drawingHome,node);
+ }
+ target.appendChild(node);
+}
+function restoreDrawingPanel(node){
+ if(node.__drawingHome&&node.__drawingHome.parentNode){
+  node.__drawingHome.parentNode.insertBefore(node,node.__drawingHome);
+  node.__drawingHome.remove();
+  node.__drawingHome=null;
+ }
+}
 function openDrawingMode(){
- drawingMode=true;$("center").classList.add("drawing-mode");$("drawingWorkspace").classList.add("open");$("drawingTab").classList.add("active");$("viewportEmpty").classList.add("hidden");
+ drawingMode=true;
+ $("center").classList.add("drawing-mode");
+ $("drawingWorkspace").classList.add("open");
+ $("drawingTab").classList.add("active");
+ $("viewportEmpty").classList.add("hidden");
+ const left=$("leftSidebar"),right=$("rightPanel");
+ dockDrawingPanel(document.querySelector(".paint3d-toolbox"),left);
+ dockDrawingPanel($("drawingObjImport"),right);
+ left.classList.add("drawing-tools-sidebar");
+ right.classList.add("drawing-obj-sidebar");
+ left.querySelector(".panel-heading span").textContent="PAINT 3D TOOLS";
+ right.querySelector(".panel-heading span").textContent="OBJ / COLOR FILES";
  if(!builderRoot)makeStarterRig();else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}
  requestAnimationFrame(()=>resize());
 }
 function closeDrawingMode(){
- drawingMode=false;$("center").classList.remove("drawing-mode");$("drawingWorkspace").classList.remove("open");$("drawingTab").classList.remove("active");
+ drawingMode=false;
+ $("center").classList.remove("drawing-mode");
+ $("drawingWorkspace").classList.remove("open");
+ $("drawingTab").classList.remove("active");
+ const toolbox=document.querySelector(".paint3d-toolbox");
+ restoreDrawingPanel(toolbox);
+ restoreDrawingPanel($("drawingObjImport"));
+ $("leftSidebar").classList.remove("drawing-tools-sidebar");
+ $("rightPanel").classList.remove("drawing-obj-sidebar");
+ $("leftSidebar").querySelector(".panel-heading span").textContent="PROJECT";
+ $("rightPanel").querySelector(".panel-heading span").textContent="PROPERTIES";
  if(builderRoot)scene.remove(builderRoot);
  requestAnimationFrame(()=>resize());
 }
