@@ -25,3 +25,13 @@
 .paint-swatches{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}.paint-swatches button{width:19px;height:19px;border-radius:50%;background:var(--swatch);border:2px solid #dce4f266;cursor:pointer}
 .paint3d-inspector{align-self:start}.paint3d-inspector-head{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}.paint3d-inspector-head span{color:#9d8cff;font-size:9px}.paint3d-transform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.paint3d-transform b{grid-column:1/-1;color:#aebbd0;font-size:9px;margin-top:5px}.paint3d-transform label{font-size:9px;color:#8793a7}.drawing-workspace{max-height:calc(100% - 20px);overflow:auto}
 @media(max-width:760px){.paint3d-layout{grid-template-columns:1fr}.paint3d-toolbox{grid-template-columns:repeat(2,minmax(0,1fr))}.drawing-workspace{left:5px;right:5px;top:5px}.drawing-obj-import{grid-template-columns:1fr}}
+
+/* Model drawing is a full workspace tab, not a floating dialog */
+.drawing-workspace{display:none;position:static;z-index:auto;flex:none;max-height:44%;overflow:auto;margin:0;padding:12px;background:#171e2a;border:0;border-top:1px solid #46516a;border-radius:0;box-shadow:none;backdrop-filter:none}
+.drawing-workspace.open{display:block}
+.center.drawing-mode .viewport-toolbar,.center.drawing-mode .timeline-panel{display:none!important}
+.center.drawing-mode .viewport-wrap{flex:1;min-height:220px}
+.center.drawing-mode .drawing-workspace{display:block}
+.center.drawing-mode .paint3d-layout{max-height:none}
+.center.drawing-mode .drawing-obj-import{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:760px){.center.drawing-mode .drawing-workspace{max-height:55%}.center.drawing-mode .drawing-obj-import{grid-template-columns:1fr}}
