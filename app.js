@@ -327,7 +327,32 @@ function restoreDrawingPanel(node){
   node.__drawingHome=null;
  }
 }
+function startNewBuilderModel(){
+ if(builderSelectionHelper){scene.remove(builderSelectionHelper);builderSelectionHelper.geometry?.dispose();builderSelectionHelper=null}
+ if(builderRoot){
+  scene.remove(builderRoot);
+  builderRoot.traverse(node=>{
+   if(node.geometry)node.geometry.dispose();
+   if(Array.isArray(node.material))node.material.forEach(material=>material.dispose());
+   else if(node.material)node.material.dispose();
+  });
+ }
+ builderRoot=new THREE.Group();builderRoot.name="Model";
+ scene.add(builderRoot);
+ builderJoints.clear();builderJointMarkers=[];builderSelectedPart=null;
+ builderJoint("Root",builderRoot,[0,0,0]);builderSelected="Root";
+ $("builderObjectName").textContent="No object selected";
+ $("builderStatus").textContent="New blank model";
+ for(const axis of ["X","Y","Z"]){
+  $("builderPos"+axis).value="0";$("builderScale"+axis).value="1";
+  $("builder"+axis).value="0";$("builder"+axis+"Value").textContent="0°";
+ }
+ $("builderColor").value="#9b82ff";
+ $("builderOBJText").value="";$("builderMTLText").value="";
+ selectBuilderJoint("Root");
+}
 function openDrawingMode(){
+ startNewBuilderModel();
  drawingMode=true;
  $("center").classList.add("drawing-mode");
  $("drawingWorkspace").classList.add("open");
@@ -340,7 +365,7 @@ function openDrawingMode(){
  right.classList.add("drawing-obj-sidebar");
  left.querySelector(".panel-heading span").textContent="PAINT 3D TOOLS";
  right.querySelector(".panel-heading span").textContent="OBJ / COLOR FILES";
- if(!builderRoot){ensureEmptyBuilderRig();selectBuilderJoint("Root")}else{if(!builderRoot.parent)scene.add(builderRoot);selectBuilderJoint(builderSelected||"Root")}syncBuilderTextareas();
+ syncBuilderTextareas();
  requestAnimationFrame(()=>resize());
 }
 function closeDrawingMode(){
